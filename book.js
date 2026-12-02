@@ -151,6 +151,7 @@
   const BARK_OUT = [758.8, 2840.8, 2715.7];   // v3's bark band, composited onto the new wood (unchanged circle)
   const RING = [[746.4,2935.4,2716.4],[745.3,2934.1,2643.7],[742.7,2906.9,2542.1],[741.4,3048.8,2584.5],[739.2,3033.9,2558.4],[741.9,2978.6,2414.8],[737.1,3014.6,2360.3],[737.6,3032.2,2299.5],[732.7,3084.3,2275.7],[732.0,3076.4,2201.1],[731.6,2988.0,2047.8]];
   const BANDS = [0,1,2,4,5,6,7];          // line k sits between RING[BANDS[k]] and RING[BANDS[k]+1] (narrow years carry no words)
+  const RING_FILL = 0.8;            // see layout(): on tall pages the last worded ring sits this far from heading to credit
   const FS_SCALE = 1.25;            // Sue 2026-11-18: provocations ~25% bigger than --type-body
   const circY = (c, u) => c[1] - Math.sqrt(c[2]*c[2] - (u - c[0])**2);
   function el(n, a, p){ const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p && p.appendChild(e); return e; }
@@ -169,9 +170,17 @@
     const pcs = getComputedStyle(paper), bw = parseFloat(pcs.borderLeftWidth), fi = parseFloat(getComputedStyle(paper, '::after').top) + 1;
     const pr = paper.getBoundingClientRect(), sr = stage.getBoundingClientRect();
     const F = {x: fi, y: fi, w: paper.clientWidth - 2*fi, h: paper.clientHeight - 2*fi};
-    const s = F.w / IMG.w;
+    // size: the plate fills the frame's width, or, on a page taller than that fills, grows until the last worded ring sits
+    // RING_FILL of the way from the heading down to the credit line, centred, its sides cropped by the frame (Sue 2026-12-02:
+    // tall screens left the bottom third empty and the lines packed under the bark)
+    const last = RING[BANDS[lis.length-1]+1], L = last[1] - last[2];      // last worded ring's top, in plate px
+    const headF = head.getBoundingClientRect().bottom - pr.top - bw - F.y, noteF = note.getBoundingClientRect().top - pr.top - bw - F.y - 4;
+    const B = BARK_OUT[1] - BARK_OUT[2], BARK_GAP = 8;                      // bark top in plate px; heading-to-bark gap when grown (8 px at 1280x900 as designed)
+    const sW = F.w / IMG.w, sH = (RING_FILL * (noteF - headF) - BARK_GAP - 4) / (L - B);
+    const s = Math.max(sW, sH), dx = (F.w - s*IMG.w) / 2;                    // dx <= 0: half the overflow cropped each side
+    const dy = s > sW ? headF + BARK_GAP - s*B : 0;                          // grown: bark held just under the heading
     const sx = sr.left - pr.left - bw, sy = sr.top - pr.top - bw;          // stage origin in the paper's padding box
-    const ox = F.x - sx, oy = F.y - sy;                                      // plate origin in stage coords
+    const ox = F.x + dx - sx, oy = F.y + dy - sy;                                // plate origin in stage coords
     const svg = el('svg', {class:'art', 'aria-hidden':'true', viewBox:`0 0 ${W} ${H}`}); stage.prepend(svg);
     const probe = el('text', {'font-size':fs}, svg);
     const lens = lis.map(li => { probe.innerHTML = html(li); return probe.getComputedTextLength(); });
@@ -193,14 +202,13 @@
     // the plate: masked to the log (fades out just outside the bark), and faded out below the last ring that carries words, before the credit
     const plate = document.createElement('div'); plate.className = 'plate'; plate.setAttribute('aria-hidden', 'true');
     Object.assign(plate.style, {left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px'});
-    const bx = s*BARK_OUT[0], by = s*BARK_OUT[1], br = s*BARK_OUT[2];
+    const bx = dx + s*BARK_OUT[0], by = dy + s*BARK_OUT[1], br = s*BARK_OUT[2];
     plate.style.webkitMaskImage = plate.style.maskImage = `radial-gradient(circle at ${bx.toFixed(1)}px ${by.toFixed(1)}px, #000 ${(br + 2).toFixed(1)}px, transparent ${(br + 12).toFixed(1)}px)`;
     const img = plateImg;
-    Object.assign(img.style, {left: '0px', top: '0px', width: s*IMG.w + 'px', height: s*IMG.h + 'px'});
-    const last = RING[BANDS[lis.length-1]+1], ringEnd = s*(last[1] - last[2]) + 4;                   // in plate px, from the frame's inside top
-    const noteTop = note.getBoundingClientRect().top - pr.top - bw - F.y - 4;
-    const fadeTo = Math.min(Math.max(ringEnd + 24, noteTop), s*IMG.h);   // never past the plate's own bottom edge (v3 left a hard edge at 1440x1000)
-    img.style.webkitMaskImage = img.style.maskImage = `linear-gradient(#000 ${ringEnd.toFixed(1)}px, transparent ${fadeTo.toFixed(1)}px)`;
+    Object.assign(img.style, {left: dx + 'px', top: dy + 'px', width: s*IMG.w + 'px', height: s*IMG.h + 'px'});
+    const ringEnd = dy + s*L + 4;                                                // in plate px, from the frame's inside top
+    const fadeTo = Math.min(Math.max(ringEnd + 24, noteF), dy + s*IMG.h);   // never past the plate's own bottom edge (v3 left a hard edge at 1440x1000)
+    img.style.webkitMaskImage = img.style.maskImage = `linear-gradient(#000 ${(ringEnd - dy).toFixed(1)}px, transparent ${(fadeTo - dy).toFixed(1)}px)`;   // the image's own coords
     plate.appendChild(img); paper.insertBefore(plate, paper.firstChild);
     // words
     const defs = el('defs', {}, svg);
@@ -215,10 +223,10 @@
     });
     const r1 = x => Math.round(x*10)/10;
     window.__check = () => { const rg = document.createRange(); rg.selectNodeContents(note); const nr = rg.getClientRects()[0] || note.getBoundingClientRect(); const nav = paper.querySelector('.turns').getBoundingClientRect();
-      return {W, H, fs: r1(fs), scale: Math.round(s*1e4)/1e4, lines: lis.length,
+      return {W, H, fs: r1(fs), scale: Math.round(s*1e4)/1e4, sW: Math.round(sW*1e4)/1e4, sH: Math.round(sH*1e4)/1e4, lines: lis.length,
         clear: rows.map(r => [r1(r.gU), r1(r.gL)]), minClear: r1(Math.min(...rows.map(r => Math.min(r.gU, r.gL)))),
         lastInkBottom: r1(sr.top + rows[rows.length-1].bottom), creditTop: r1(nr.top), navTop: r1(nav.top), stageBottom: r1(sr.bottom),
-        barkTop: r1(pr.top + bw + F.y + s*(BARK_OUT[1] - BARK_OUT[2])), headBottom: r1(head.getBoundingClientRect().bottom)}; };
+        barkTop: r1(pr.top + bw + F.y + dy + s*(BARK_OUT[1] - BARK_OUT[2])), headBottom: r1(head.getBoundingClientRect().bottom)}; };
   }
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(layout);
   addEventListener('resize', layout);
