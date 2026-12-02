@@ -1,0 +1,718 @@
+:root{
+  --paper:#efe5d0;
+  --paper-deep:#e4d7bb;
+  --paper-edge:#cdbf9e;
+  --ink:#2b2219;
+  --ink-soft:#5a4b3b;
+  --rule:#8b7b62;
+  --ochre:#a3692a;
+  --green:#5e7446;
+  --red:#b23a3a;
+  --shadow:rgba(60,40,20,.28);
+  --serif:"EB Garamond",Garamond,"Times New Roman",serif;
+  --display:"Cormorant Garamond","EB Garamond",Garamond,serif;
+  --gutter:clamp(16px,4vw,48px);
+  --spine:0px; /* reserved for the binding; set > 0 when it exists */
+  /* PAGE FRAME (one rule for every page, see tools/layout-rules.md):
+     viewport > paper > outline > content > rule > nav. Wide windows use these; phones scroll. */
+  --page-top:clamp(10px,2.5vh,28px);      /* dark table above the paper */
+  --page-bottom:clamp(28px,5.8vh,52px);   /* dark table below the paper (52px at 900 tall) */
+  --frame-inset:10px;                      /* outline box, inset from the paper edge */
+  --frame-gap:clamp(12px,2.2vh,20px);      /* outline to first line of content */
+  --para-gap:1lh;                          /* paragraph break: blank line inside a box (.para-gap) and gap between boxes; tightened on short windows */
+  --nav-gap:.4em;                          /* rule to nav = nav to outline: the nav sits centred in its band */
+  /* PAGE FORMATS (2026-11-12, brief-v2.md "Page formats"): one side margin and one spacing scale for every framed page */
+  --frame-side:44px;                       /* paper edge to content, left and right (outline + 34px); the nav rule spans the same width on every page */
+  --space-s:.6em;                          /* heading to text, image to caption, plate to what follows */
+  --space-l:2.6em;                         /* gutter between a plate and the column beside it */
+  --measure-side:16.5em;                   /* text column beside a plate (about 34 characters of body type) */
+  --measure-leaf:32em;                     /* text leaf column (about 66 characters) */
+  /* PHONE AND TABLET (<860px wide, 2026-11-12, brief-v2.md "Phone and tablet"): fixed reading sizes instead of the frame unit.
+     Scaled on the short side of the screen (vmin), so a phone held sideways keeps phone sizes. */
+  --phone-head:clamp(30px,calc(24px + 1.6vmin),38px);   /* 30px on a 390 phone, 37px on an 820 tablet */
+  --phone-body:clamp(17px,calc(15px + .6vmin),20px);    /* 17.3px on a 390 phone, 19.9px on an 820 tablet */
+  --phone-small:clamp(14px,calc(12.5px + .45vmin),16px);/* 14.3px on a 390 phone, 16px on an 820 tablet */
+  --phone-table:clamp(6px,1.6vw,16px);                  /* dark table round the paper */
+  --phone-side:clamp(22px,5vw,48px);                    /* paper edge to content (outline + 12px on a phone) */
+  --phone-tap:44px;                                     /* smallest tap target */
+}
+/* TYPE SCALE (Sue 2026-11-09): three sizes book-wide, scaled with the page frame (cover text exempt).
+   Defined on each page's content (not :root) so the frame unit resolves against that page's .paper size container.
+   --fu = 1px on a full 1184x822 frame: frame height from the container (cqh), frame width from the frame's own
+   formula (cqw would vary with each page's side padding). Registered so it inherits as px into picture containers. */
+@property --fu{syntax:'<length>';inherits:true;initial-value:1px}
+.paper{container-type:inline-size}
+:where(.paper) > :where(:not(.cover-text)){
+  --fu:min(calc((100cqh + 2 * var(--frame-inset) + var(--frame-gap) + 2px) / 822), calc(min(1184px, 100vw - 2 * var(--gutter)) / 1184));
+  --type-head:calc(44 * var(--fu));   /* page headings h2, the intro's "Intro" label */
+  --type-body:calc(21 * var(--fu));   /* all reading text: leaf paragraphs, plate-text, ledes */
+  --type-small:calc(17 * var(--fu));  /* captions, figure labels, keys, credits, notes, nav, overlines */
+  font-size:var(--type-body);line-height:1.45;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+html{overflow:clip}
+body{
+  margin:0;
+  background:#4a3d2e;
+  background-image:radial-gradient(ellipse at 50% 40%,#5c4c39 0%,#3f3326 70%,#2f261c 100%);
+  color:var(--ink);
+  font-family:var(--serif);
+  font-size:clamp(16px,1.05vw + 10px,19px);
+  line-height:1.45;
+  overflow:clip;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ———— the book: pages laid side by side, one in view ———— */
+.book{
+  display:flex;
+  height:100%;
+  width:100%;
+  transition:transform .55s cubic-bezier(.65,.05,.3,1);
+  will-change:transform;
+}
+.page{
+  flex:0 0 100%;
+  height:100%;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:clamp(10px,2.5vh,28px) var(--gutter) clamp(56px,9vh,80px) calc(var(--gutter) + var(--spine));
+  scrollbar-width:thin;
+}
+.paper{
+  position:relative;
+  max-width:1184px;
+  margin:0 auto;
+  min-height:calc(100% - 2px);
+  background:var(--paper);
+  padding:clamp(22px,4vw,56px) clamp(18px,5vw,64px) clamp(28px,4vw,56px);
+  box-shadow:
+    0 1px 0 var(--paper-edge),
+    0 3px 0 var(--paper-deep),
+    0 4px 0 var(--paper-edge),
+    0 18px 40px -10px rgba(0,0,0,.55);
+  border:1px solid var(--paper-edge);
+}
+.paper::before{ /* grain */
+  content:"";position:absolute;inset:0;pointer-events:none;
+  filter:url(#grain);background:#000;opacity:.9;mix-blend-mode:multiply;
+}
+.paper::after{ /* plate frame rule */
+  content:"";position:absolute;inset:var(--frame-inset);pointer-events:none;
+  border:1px solid var(--rule);opacity:.55;
+}
+.paper > *{position:relative;z-index:1}
+
+/* ———— type ———— */
+.overline{
+  font-family:var(--display);
+  font-variant:small-caps;
+  letter-spacing:.22em;
+  font-size:var(--type-small);line-height:1.35;
+  color:var(--ink-soft);
+  margin:0 0 .25em;
+}
+h1.title{
+  font-family:var(--display);
+  font-weight:500;
+  font-variant:small-caps;
+  letter-spacing:.08em;
+  font-size:clamp(52px,9vw,96px);
+  line-height:.95;
+  margin:0 0 .15em;
+}
+h2{
+  font-family:var(--display);
+  font-weight:500;
+  font-size:var(--type-head);
+  line-height:1.05;
+  margin:0 0 .6em;
+}
+.page-head{margin-bottom:1.1em}
+.lede{
+  max-width:56ch;
+  margin:0 0 1.4em;
+}
+.note{
+  font-size:var(--type-small);line-height:1.35;
+  color:var(--ink-soft);
+  max-width:60ch;
+  margin:1.4em 0 0;
+}
+.smallcaps{font-variant:small-caps;letter-spacing:.06em}
+
+/* ———— cover ———— */
+.page-cover .paper{
+  display:flex;flex-direction:column;justify-content:center;
+}
+.cover-grid{
+  display:grid;
+  grid-template-columns:minmax(260px,48%) 1fr;
+  gap:clamp(24px,5vw,64px);
+  align-items:center;
+}
+.cover-text{text-align:left}
+.subtitle{
+  font-family:var(--display);
+  font-style:italic;
+  font-size:clamp(19px,2.2vw,25px);
+  line-height:1.3;
+  max-width:24ch;
+  margin:0 0 1em;
+}
+.rule-row{display:flex;align-items:center;gap:.8em;margin:0 0 1.2em;max-width:300px}
+.rule{flex:1;height:1px;background:var(--rule)}
+.fleuron{color:var(--ochre);font-size:1.1em}
+/* SPRIG RULE (Sue 2026-11-17, intro option E): a small blossom sprig between two hairlines, centred under a page heading */
+.sprig-rule{display:flex;align-items:center;gap:.8em;width:min(14em,60%);margin:-.5em auto 1.1em}
+.sprig-rule img{height:1.5em;width:auto}
+.imprint{
+  font-family:var(--display);
+  font-variant:small-caps;
+  letter-spacing:.12em;
+  font-size:.9em;
+  color:var(--ink-soft);
+  margin:0;
+}
+.page-cover .turn-next{margin:2.4em 0 0;align-self:flex-end}
+
+/* cover variants for review: ?cover=a (plate fills the height) / ?cover=b (cutout branch) */
+.plate .cover-img-cut{display:none}
+body[data-cover="a"] .cover-grid{grid-template-columns:minmax(260px,46%) 1fr;gap:clamp(24px,5vw,64px)}
+body[data-cover="a"] .cover-plate img{max-height:min(78vh,900px);width:auto;max-width:100%;margin:0 auto}
+body[data-cover="b"] .page-cover .paper{max-width:980px}
+body[data-cover="b"] .plate .cover-img-plate{display:none}
+body[data-cover="b"] .plate .cover-img-cut{display:block}
+body[data-cover="b"] .cover-plate img{box-shadow:none;transform:none;max-height:min(82vh,940px);width:auto;max-width:100%;margin:0 auto}
+body[data-cover="b"] .cover-grid{grid-template-columns:minmax(300px,56%) 1fr;gap:clamp(8px,2vw,32px);align-items:center}
+
+@media (max-width:640px){
+  body[data-cover] .cover-grid{grid-template-columns:1fr;gap:18px}
+  body[data-cover] .cover-plate{max-width:80%;margin:0 auto}
+  body[data-cover] .cover-plate img{max-height:50vh}
+}
+
+/* ?cover=c: the drawing is the whole page; title set in the open sky, upper right */
+body[data-cover="c"] .page-cover .paper{
+  width:min(100%,calc((100dvh - 110px) * .8));aspect-ratio:4/5;min-height:0;max-width:none;
+  padding:0;container-type:inline-size;
+  background:var(--paper) url(img/grafted-apple-tree.jpg?v=2) center/cover no-repeat;
+  display:block;
+}
+body[data-cover="c"] .page-cover .paper::before{opacity:.35}
+body[data-cover="c"] .cover-grid{display:block;position:static}
+body[data-cover="c"] .cover-plate{display:none}
+body[data-cover="c"] .cover-text{position:absolute;top:19cqw;right:5cqw;width:37cqw;text-align:left}
+body[data-cover="c"] .cover-text .overline{font-size:max(9px,1.7cqw);letter-spacing:.2em}
+body[data-cover="c"] h1.title{font-size:8.6cqw;letter-spacing:.06em;margin:0 0 .25em}
+body[data-cover="c"] .subtitle{font-size:max(12px,2.7cqw);line-height:1.22;margin:0 0 .7em}
+body[data-cover="c"] .rule-row{display:none}
+body[data-cover="c"] .imprint br{display:none}
+body[data-cover="c"] .imprint{font-size:max(9px,1.6cqw)}
+.imp-dot{display:none}
+body[data-cover="c"] .imp-dot{display:inline}
+body[data-cover="c"] .page-cover .turn-next{position:absolute;right:5cqw;bottom:4cqw;margin:0;background:rgba(239,229,208,.85);padding:.2em .7em}
+/* narrow covers: not enough sky for the imprint line; it runs into the grafted shoot */
+@container (max-width:440px){body[data-cover="c"] .imprint{display:none}}
+
+/* ———— plates: a real print pasted onto the page ———— */
+.plate{margin:0}
+.plate img{display:block;width:100%;height:auto}
+.tipped img{
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,.18),
+    2px 3px 0 rgba(255,255,255,.35) inset,
+    3px 5px 12px -3px var(--shadow);
+  transform:rotate(-.6deg);
+}
+.cover-plate img{transform:rotate(-.8deg);max-height:min(78vh,900px);width:auto;max-width:100%;margin:0 auto}
+.plate-wide{margin:0 0 1.2em}
+.plate-wide img{transform:none}
+.plate-hero{margin:0 auto 1.6em;max-width:560px}
+.plate-hero img{transform:rotate(.4deg)}
+.xfade{--fade:1.5;--hold:1.5;--last:var(--hold);display:grid; /* no extra pause on the last frame (Sue 2026-11-18) */
+  --s5:calc(var(--hold) + 4 * (var(--hold) + var(--fade)));
+  --s0:calc(var(--s5) + var(--fade) + var(--last));
+  --T:calc(var(--s0) + var(--fade));
+  animation:xf calc(var(--T) * 1s) linear infinite}
+@property --t{syntax:"<number>";inherits:true;initial-value:0}
+@keyframes xf{from{--t:0}to{--t:var(--T)}}
+.xfade img{grid-area:1/1;z-index:calc(var(--i) + 1);
+  --s:calc(var(--hold) + (var(--i) - 1) * (var(--hold) + var(--fade)));
+  --x:clamp(0, calc((var(--t) - var(--s)) / var(--fade)), 1);
+  opacity:calc(var(--x) * var(--x) * (3 - 2 * var(--x)))}
+.xfade img:nth-child(1){--i:0;--s:var(--s0);z-index:calc(1 + 9 * clamp(0, calc((var(--t) - var(--s0)) * 1000), 1));
+  opacity:max(calc(1 - clamp(0, calc((var(--t) - var(--s0)) * 1000), 1)), calc(var(--x) * var(--x) * (3 - 2 * var(--x))))}
+.xfade img:not(:first-child){box-shadow:none}
+.xfade img:nth-child(2){--i:1}.xfade img:nth-child(3){--i:2}.xfade img:nth-child(4){--i:3}.xfade img:nth-child(5){--i:4}.xfade img:nth-child(6){--i:5}
+@media (prefers-reduced-motion:reduce){.xfade{animation:none}.xfade img:nth-child(n+1):not(:last-child){opacity:0}.xfade img:last-child{opacity:1}}
+/* height caps: heading + caption + turns must fit a 900px window */
+.figure-row-small{max-width:600px}
+/* FIGURE RULE (2026-11-09): the plate shrink-wraps its image; the caption sits directly under the image's left edge,
+   never wider than the image (width:0 + min-width:100% adds nothing to the plate's width), 0.6em gap, .84em type. */
+.plate{display:grid;grid-template-columns:auto;justify-content:center;align-content:start}
+.plate figcaption,.fig figcaption{
+  width:0;min-width:100%;box-sizing:border-box;
+  font-size:var(--type-small);line-height:1.35;text-align:left;
+  color:var(--ink-soft);
+  margin:.6em 0 0;
+}
+.fignum{font-variant:small-caps;letter-spacing:.05em}
+
+/* ———— figures drawn in code ———— */
+.figure-row{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:clamp(8px,2vw,20px);
+  margin:0 0 .8em;
+}
+.fig{margin:0;transition:opacity .4s}
+.fig svg{width:100%;height:auto;display:block}
+.ink path{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
+.ink .trunk{stroke-width:2.3}
+.ink .bark{stroke-width:1;opacity:.75}
+.ink .twig{stroke-width:1.5}
+.ink .ground{stroke-width:1;stroke-dasharray:2 3;opacity:.7}
+.ink .wound{fill:url(#hatch);stroke-width:1}
+.ink .cambium{stroke:var(--green);stroke-width:2.2}
+.ink .callus{fill:url(#hatch-light);stroke-width:1.6}
+.ink .lead{stroke-width:.8}
+.ink .lbl{font-family:var(--display);font-style:italic;font-size:15px;fill:var(--ink);stroke:none}
+
+/* stage switching: on wide screens all three show; the active one is full ink */
+.figure-row .fig{opacity:.55}
+.figure-row[data-stage="0"] .fig[data-stage-fig="0"],
+.figure-row[data-stage="1"] .fig[data-stage-fig="1"],
+.figure-row[data-stage="2"] .fig[data-stage-fig="2"]{opacity:1}
+
+.stage-nav{display:flex;gap:.5em;margin:0 0 1.2em}
+.stage-btn{
+  font:inherit;font-family:var(--display);font-variant:small-caps;letter-spacing:.1em;
+  background:none;border:1px solid var(--rule);color:var(--ink-soft);
+  padding:.25em .9em;cursor:pointer;border-radius:2px;
+}
+.stage-btn.is-on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.stage-btn:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+
+
+
+/* ———— keys (the six entries under the Tools plate) ———— */
+.key{
+  margin:0;
+  columns:2;
+  column-gap:2.5em;
+  font-size:var(--type-small);line-height:1.35;
+}
+.key > div{
+  break-inside:avoid;
+  display:grid;grid-template-columns:1.6em 1fr;
+  gap:.3em;
+  margin:0 0 .55em;
+  padding:.15em .3em .15em 0;
+  border-radius:2px;
+  transition:background .25s;
+}
+.key dd{margin:0}
+
+/* ———— leaf: type only, centred, small tailpiece under it ———— */
+.page-leaf .paper{display:flex;flex-direction:column}
+.leaf-body{flex:1;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;text-align:center;max-width:70ch;margin:0 auto;padding:1.5em 0 1em}
+.leaf-body p{margin:0 0 var(--para-gap)}
+.leaf-body ul{list-style:none;margin:0;padding:0}
+.leaf-body li{margin:0 0 var(--para-gap)}
+.tailpiece{width:clamp(56px,10vw,84px);aspect-ratio:1;margin:1.2em auto 0}
+.tailpiece[hidden]{display:none}
+.credits{list-style:none;margin:0;padding:0;text-align:left;font-size:var(--type-small);line-height:1.35;max-width:60ch}
+.credits li{margin:0 0 .35em;display:grid;grid-template-columns:7.5em 1fr;gap:.8em}
+.cr-fig{font-variant:small-caps;letter-spacing:.05em;color:var(--ink-soft)}
+.page-leaf:has(.credits) .leaf-body{max-width:64ch}
+.tailpiece-placeholder{border:1px dashed var(--rule);color:var(--ink-soft);font-family:var(--display);font-style:italic;font-size:var(--type-small);display:flex;align-items:center;justify-content:center}
+
+/* ———— two plates side by side (Tabula II) ———— */
+.plate-pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,3vw,36px);align-items:start}
+.plate-pair .plate{align-items:start}
+.plate-pair .plate img{width:auto;max-width:100%}
+.plate-pair .plate:nth-child(odd) img{transform:rotate(-.4deg)}
+.plate-pair .plate:nth-child(even) img{transform:rotate(.5deg)}
+.quad-label{display:block;font-family:var(--display);font-variant:small-caps;letter-spacing:.1em;color:var(--ink);margin-bottom:.1em}
+@media (max-width:640px){.plate-pair{grid-template-columns:1fr}}
+
+/* ———— plate over centred text (Tabula III) ———— */
+.plate-text{max-width:46ch;margin:0 auto;text-align:center}
+.plate-text p{margin:0 0 var(--para-gap)}
+
+/* ———— page turns ———— */
+.turns{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-top:2.2em;padding-top:1em;
+  border-top:1px solid var(--rule);
+  font-size:var(--type-small);line-height:1.35;
+}
+.turn{
+  font:inherit;font-family:var(--display);font-variant:small-caps;letter-spacing:.12em;
+  background:none;border:0;color:var(--ink);cursor:pointer;padding:.4em .2em;
+}
+.turn,.folio{font-weight:600} /* page-turn labels and folio semibold, sturdier on the paper (Sue 2026-11-18, option A) */
+.turn:hover{color:var(--ochre)}
+.turn:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+.turn-end{color:var(--ink-soft);cursor:default}
+
+.turns{position:relative}
+.folio{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font:inherit;font-family:var(--display);font-variant:small-caps;letter-spacing:.12em;
+  background:none;border:0;color:inherit;cursor:pointer;padding:.4em .4em;
+}
+.folio:hover{color:var(--ochre)}
+.folio:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+
+#contents{position:fixed;inset:0;display:none;place-items:center;background:rgba(40,30,20,.55);z-index:50}
+#contents.open{display:grid}
+#contents .sheet{background:var(--paper);padding:2.2em 3em;min-width:360px;max-width:92vw;max-height:90vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#contents h2{font-variant:small-caps;letter-spacing:.14em;font-weight:400;text-align:center;margin:0 0 1em;font-size:1.1em}
+#contents ol{list-style:none;margin:0;padding:0}
+#contents li{display:flex;gap:.6em;align-items:baseline;padding:.18em 0;cursor:pointer}
+#contents li:hover,#contents li:focus-visible{color:var(--ochre)}
+#contents li:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+#contents li .lead{flex:1;border-bottom:1px dotted rgba(0,0,0,.3);transform:translateY(-.3em)}
+#contents li.here{font-style:italic}
+@media (max-width:640px){#contents .sheet{min-width:0;padding:1.6em 1.4em}}
+
+/* ———— phone ———— */
+@media (max-width:640px){
+  .cover-grid{grid-template-columns:1fr;gap:18px}
+  .cover-plate{max-width:62%;margin:0 auto}
+  .cover-text{text-align:center}
+  .subtitle{margin-left:auto;margin-right:auto}
+  .rule-row{margin-left:auto;margin-right:auto}
+  .page-cover .turn-next{align-self:center}
+  .figure-row{grid-template-columns:1fr}
+  .figure-row .fig{display:none;opacity:1}
+  .figure-row[data-stage="0"] .fig[data-stage-fig="0"],
+  .figure-row[data-stage="1"] .fig[data-stage-fig="1"],
+  .figure-row[data-stage="2"] .fig[data-stage-fig="2"]{display:block}
+  .fig svg{max-width:220px;margin:0 auto}
+  .key{columns:1}
+}
+
+@media (min-width:860px){
+  /* desktop: every paper fills the window; the picture takes what is left; the footer is pinned */
+  .page{padding-top:var(--page-top);padding-bottom:var(--page-bottom)}
+  .paper{height:100%;min-height:0;display:flex;flex-direction:column;
+    padding-top:calc(var(--frame-inset) + var(--frame-gap));padding-bottom:var(--frame-inset);padding-left:var(--frame-side);padding-right:var(--frame-side);container-type:size}
+  h2{margin-bottom:.3em}
+  .page-head{margin-bottom:.5em}
+  .lede{margin-bottom:.8em}
+  .turns{margin-top:auto;padding-top:var(--nav-gap);padding-bottom:var(--nav-gap);flex:none}
+  .page-leaf .turns{margin-top:auto}
+  /* leaf: the tailpiece shrinks first; if the words still don't fit, they scroll inside the outline, never pushing the nav out */
+  .leaf-body{min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .tailpiece{flex:0 1 auto;width:auto;height:clamp(56px,10vw,84px);min-height:40px}
+  /* shrink chain: picture row gives way, caption row never does, nothing may draw under the footer */
+  .paper > .plate-hero,.paper > .plate-pair{flex:1 1 0;min-height:0;margin:0 auto .6em;overflow:hidden;padding:4px}
+  .plate-hero{max-width:none;width:100%}
+  .plate-hero,.plate-pair .plate{container-type:size;overflow:hidden;min-height:0}
+  .plate-hero img,.plate-pair img{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100cqh - var(--cap,3.3em));margin:0 auto}
+  .plate-pair img{max-height:calc(100cqh - 5.6em)} /* label + 3 caption lines (cleft graft wraps to 3; 4.4em clipped it) */
+  .page-plate-text .plate-hero img{max-height:calc(100cqh - 3em)}
+  .plate-pair{width:100%;display:flex;align-items:stretch;gap:clamp(16px,3vw,36px)}
+  .plate-pair .plate{flex:1 1 0;min-width:0}
+  /* FORMAT "two plates" (2026-11-12): the pair reads as one unit, centred, one --space-l gutter between the plates */
+  .plate-pair{gap:var(--space-l)}
+  .plate-pair .plate:first-child{justify-content:end}
+  .plate-pair .plate:last-child{justify-content:start}
+  /* tall narrow plate = narrow caption = more lines: reserve more room so the image shrinks, not the caption */
+  #conclusion-plate{--cap:5.8em}
+  @media (max-height:800px){#conclusion-plate img{max-height:58cqh}#conclusion .paper > .lede{max-width:none;margin-bottom:.4em}}
+}
+}
+
+/* short windows: leaf pages tighten paragraph spacing before their words would have to scroll */
+@media (min-width:860px) and (max-height:700px){
+  :root{--para-gap:.5lh}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .book{transition:none}
+  .fig,.key > div{transition:none}
+}
+
+
+/* ===== Layouts 2026-11-09 (pages 6, 7, 8, 12) =====
+   Rootstock, Scion, Tools, Conclusion; each scoped to its page id. Wide windows only. */
+@media (min-width:860px){
+  :root{--room:calc(100dvh - var(--page-top) - var(--page-bottom) - 2 * var(--frame-inset) - var(--frame-gap) - 94px)} /* height left for a full-height plate: frame terms + heading/nav/caption allowance (94px incl. 2x nav-gap); 208px at 900 tall */
+}
+
+/* FORMAT "plate beside text" (2026-11-12): Nature, Rootstock, Scion, When a graft takes.
+   The plate takes the full room height against its outer margin (.plate-left / .plate-right), centred between outline and nav rule;
+   heading + text sit in one --measure-side column, centred in the space left, the block centred on the page height. */
+@media (min-width:860px){
+  .page-beside .paper{display:grid;grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr) auto;column-gap:var(--space-l)}
+  .page-beside.plate-right .paper{grid-template-columns:minmax(0,1fr) auto}
+  .page-beside.plate-left .paper{grid-template-columns:auto minmax(0,1fr)}
+  .page-beside .paper > .page-head,.page-beside .paper > .lede,.page-beside .paper > .plate-text{
+    grid-column:1;justify-self:center;width:min(100%,var(--measure-side));max-width:none;text-align:left;margin:0}
+  .page-beside.plate-left .paper > :is(.page-head,.lede,.plate-text){grid-column:2}
+  .page-beside .paper > .page-head{grid-row:2;align-self:end;margin-bottom:var(--space-s)}
+  .page-beside .paper > :is(.lede,.plate-text){grid-row:3;align-self:start}
+  .page-beside .paper > .note{display:none} /* empty slot */
+  .page-beside .paper > .plate{grid-column:2;grid-row:1 / span 4;container-type:normal;overflow:visible;flex:none;width:auto;
+    margin:calc(-1 * var(--frame-gap)) 0 0;padding:4px;align-self:center;--ar:1}
+  .page-beside.plate-left .paper > .plate{grid-column:1}
+  .page-beside .paper > .plate-portrait{--ar:.8003} /* 1122x1402 */
+  .page-beside .plate img{width:min(calc((var(--room) - 1.7em) * var(--ar)),calc(100cqw - var(--measure-side) - var(--space-l) - 8px)); /* full room height, but never squeezing the text column below its measure */
+   max-width:none;max-height:none;height:auto}
+  .page-beside .paper > .turns{grid-column:1 / -1;grid-row:5}
+  #scion .plate-hero img{transform:rotate(-.4deg)}
+}
+
+/* p.8 Tools: the bench across the full inner width (cropped to the height left, centred slightly low; swap the plate by changing the img src in index.html and --tools-ar here), no caption (Sue 2026-11-11), six small entries in six columns */
+@media (min-width:860px){
+  #tools .paper{--tools-ar:2.385}
+  #tools .paper > .plate{flex:1 1 0;min-height:0;margin:0 0 .6em;container-type:size;overflow:visible;
+    grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,calc(100cqw / var(--tools-ar))) auto}
+  #tools-plate img{height:100%;width:100%;max-width:none;object-fit:cover;object-position:50% 62%}
+  #tools .paper > .key{flex:none;columns:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:16px;margin-bottom:var(--para-gap)}
+  #tools .paper > .key > div{display:block;margin:0;padding:0}
+}
+
+/* p.12 Conclusion: heading left and closing sentence right above a full-width orchard; caption under the picture's left edge. Rows 1 and 4 split the spare height so the block sits centred above the nav (Sue 2026-12-02). */
+@media (min-width:860px){
+  #conclusion .paper{display:grid;
+    grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr) auto;column-gap:3.2em}
+  #conclusion .paper > .page-head{grid-column:1;grid-row:2;align-self:end;margin:0 0 .6em}
+  #conclusion .paper > .lede{grid-column:2;grid-row:2;align-self:end;max-width:60ch;margin:0 0 .6em}
+  #conclusion .paper > .plate-hero{grid-column:1 / -1;grid-row:3;container-type:normal;overflow:visible;flex:none;width:var(--pw);max-width:100%;margin:0;padding:4px;align-self:start;--pw:min(100%,calc((var(--room) - 5.5em) * 2.2 + 8px))}
+  #conclusion-plate img{width:100%;height:auto;max-width:none;max-height:none;margin:0}
+  #conclusion-plate figcaption{max-width:100%}
+  #conclusion .paper > .turns{grid-column:1 / -1;grid-row:5}
+}
+
+/* Tabula X: Locus omnia est, folding strips */
+#roles .paper{display:flex;flex-direction:column}
+#roles .locus{flex:1 1 0;min-height:0;position:relative;width:100%}
+#roles .locus p{max-width:none}
+#roles h2{margin:0;font-weight:400}
+#roles .sc{font-family:var(--display);font-variant:small-caps;letter-spacing:.08em;color:var(--ochre)}
+#roles .lab{font-family:var(--display);font-variant:small-caps;letter-spacing:.1em;font-size:var(--type-body);font-weight:600;color:var(--ink)} /* strip labels at body size, heavier (Sue 2026-11-12, option A) */
+#roles button.sp{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+#roles button.sp:focus-visible{outline:2px solid var(--ochre);outline-offset:4px}
+#roles .sp img{display:block;pointer-events:none}
+#roles .locus{display:flex;flex-direction:column;font-size:var(--type-small);line-height:1.35} /* reference page: small size */
+#roles .st-head{display:flex;align-items:flex-end;gap:2.4em;margin-bottom:.9em}
+#roles .st-head .llede{color:var(--ink-soft);margin:0 0 .35em;max-width:30em;font-size:var(--type-body);line-height:1.45} /* line beside the title at body size (Sue 2026-11-11) */
+/* Desktop: the page's main line lifted (option E, Sue 2026-11-18 "build E"): title band half again taller, the line centred on
+   the h2 alone (overline hangs above it), display italic at 30px in full ink: a type-scale exception on this page only. */
+@media (min-width:860px){
+  #roles .st-head{align-items:center;box-sizing:border-box;min-height:calc(147*var(--fu));padding-top:calc(23*var(--fu))}
+  #roles .st-head>div{position:relative}
+  #roles .st-head>div .overline{position:absolute;bottom:100%;left:0;margin:0;white-space:nowrap}
+  #roles .st-head>div h2{margin:0}
+  #roles .st-head .llede{margin:0;max-width:24em;font-family:var(--display);font-style:italic;font-size:calc(30*var(--fu));line-height:1.25;color:var(--ink)}
+}
+#roles .strip>button.sp:hover .lab{color:var(--ochre)}
+#roles .strip .txt .lab{display:block;color:var(--ochre);margin:0}
+#roles .strip .txt .rl{margin:.15em 0 .7em}
+#roles .strip .txt p.bd{margin:0 0 .6em;font-size:var(--type-body);line-height:1.45} /* open paragraph at body size (Sue 2026-11-11) */
+#roles .strip .txt .next{align-self:flex-start;margin-top:.4em;font:inherit;font-family:var(--display);font-variant:small-caps;letter-spacing:.08em;color:var(--ochre);background:none;border:0;padding:0;cursor:pointer} /* Continue → replaces Sources and Fold it back (Sue 2026-11-11) */
+#roles .strip .txt .next:hover{color:var(--ink)}
+#roles .strip .txt .next:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
+@media (min-width:860px){ /* the folding strips are a wide-window layout; phones get the accordion in PHONE AND TABLET */
+#roles .strips{flex:1 1 0;min-height:0;display:flex;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+#roles .strip{flex:1 1 0;min-width:0;position:relative;border-left:1px solid color-mix(in srgb,var(--rule) 45%,transparent);transition:flex-grow .6s cubic-bezier(.5,.1,.25,1);overflow:hidden}
+#roles .strip:first-child{border-left:0}
+#roles .strip>button.sp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:1.6em .7em 1em}
+#roles .strip .fig{height:52%;width:100%;display:flex;align-items:flex-end;justify-content:center;transition:height .6s}
+#roles .strip .fig img{max-width:100%;max-height:100%;width:auto;height:auto}
+#roles .strip .lab{margin-top:.8em;transition:color .3s;white-space:nowrap}
+#roles .strip .one{color:var(--ink-soft);margin-top:.35em;text-align:center;transition:opacity .3s}
+#roles .strip .txt{position:absolute;top:0;bottom:0;right:0;left:44%;padding:1em .4em 1em 1.4em;display:flex;flex-direction:column;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s}
+#roles .strips.open .strip{flex-grow:.42}
+#roles .strips.open .strip.cur{flex-grow:6}
+#roles .strips.open .strip:not(.cur) .one{opacity:0}
+#roles .strips.open .strip:not(.cur) .lab{writing-mode:vertical-rl;margin-top:1em}
+#roles .strips.open .strip:not(.cur) .fig{height:22%}
+#roles .strips.open .strip:not(.cur)>button.sp{padding:1.2em .25em}
+#roles .strip.cur>button.sp{right:56%;padding:1.6em .6em 1.6em 1.2em;justify-content:center;cursor:default}
+#roles .strip.cur .fig{height:78%;align-items:center}
+#roles .strip.cur>button.sp .lab,#roles .strip.cur>button.sp .one{display:none}
+#roles .strip.cur .txt{opacity:1;pointer-events:auto;transition-delay:.35s}
+#roles .strip:not(.cur) .txt{visibility:hidden} /* folded strips: their text is crushed to 1px wide and only faded out; hide it (no overflow, not read aloud) (2026-11-12) */
+}
+@media (prefers-reduced-motion:reduce){#roles .strip,#roles .strip .fig,#roles .strip .txt{transition:none}}
+/* ———— cover: landscape drawing fills the book frame (Sue, 2026-11-09: B) ———— */
+.page-cover .paper{max-width:1184px;container-type:size;padding:0;overflow:hidden;border:0;
+  box-shadow:0 18px 40px -10px rgba(0,0,0,.55)}
+.page-cover .paper::after{display:none}
+.page-cover .cover-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:0!important}
+.page-cover .cover-text{position:absolute;top:19cqh;right:2.5cqw;width:33cqw;text-align:left;z-index:2}
+.page-cover .cover-text .overline{font-size:max(9px,1.5cqw);letter-spacing:.2em}
+.page-cover .cover-text h1.title{font-size:6.4cqw;line-height:1.05;letter-spacing:.06em;margin:0 0 .1667em} /* sized so "Rootstock" fits the 33cqw column (title changed 2026-11-12) */ /* subtitle up 1/3 of the old .25em gap */
+.page-cover .cover-text .subtitle{font-size:max(12px,2.4cqw);line-height:1.22;margin:0 0 .7em}
+.page-cover .cover-text .rule-row{display:none}
+.page-cover .cover-text .imprint br{display:none}
+.page-cover .cover-text .imprint{font-size:max(9px,1.33cqw)} /* one line: was 1.4cqw, wrapped */
+/* imprints 48px lower than before; .717cqw gives back the 1/3 gap the subtitle moved up */
+.page-cover .cover-text .imprint{position:relative;top:calc(48px + .717cqw)}
+.page-cover .cover-text .imp-dot{display:inline}
+.page-cover .turns{position:absolute;left:0;right:0;bottom:12px;margin:0 44px;padding:0;border:0;z-index:2}
+.page-cover .turns .turn-next{margin:0;margin-left:auto;background:rgba(239,229,208,.64);padding:.2em .7em}
+/* blank line typed in the copy editor = half-line paragraph gap (Sue 2026-11-09) */
+.para-gap{display:block;height:var(--para-gap)}
+
+/* ===== Provocations: end grain (mock B, Sue 2026-11-12) =====
+   The eight <li>s stay the source; book.js draws them on rings in an svg and hides the list (shown plain under ?arrange). */
+#roles-gathering .leaf-body{max-width:none;width:100%;padding:.4em 0 .2em;overflow:visible}
+#roles-gathering .page-head{margin-bottom:0}
+#roles-gathering .stage{flex:1 1 0;min-height:0;width:100%;position:relative}
+#roles-gathering .note{margin:.2em auto 0;text-align:center}
+#roles-gathering .stage .provocations li{margin:0}
+#roles-gathering .stage svg.art{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#roles-gathering .stage.rings .provocations{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#roles-gathering .art text{font-family:var(--serif);fill:#221a12} /* a shade darker than --ink: keeps every ring line at 7:1 or better over the v3 wood grain (2026-11-12) */
+/* the end-grain plate (img/provocations-endgrain-v2.jpg, pass-4a + 2a bark, wood tint): paper divided out to white and multiplied onto the page, filling the frame's inside;
+   book.js masks it to the log (nothing above the bark, so the head sits on plain page) and fades it out before the credit line */
+#roles-gathering .paper > .plate{position:absolute;z-index:0;pointer-events:none;overflow:hidden;mix-blend-mode:multiply}
+#roles-gathering .plate img{position:absolute;display:block;max-width:none}
+
+/* FORMAT "text leaf" (2026-11-12): Intro, Acknowledgements. Heading centred at --type-head, body at --type-body,
+   left-aligned in one --measure-leaf column, the block centred on the page a little above the middle (bottom padding 2x top). */
+.leaf-text .leaf-body{width:100%;max-width:var(--measure-leaf);text-align:left;align-items:stretch;justify-content:center;padding:1em 0 2em;overflow:visible}
+.leaf-text .page-head{text-align:center;margin:0 0 var(--space-s)}
+.leaf-text .page-head :is(h2,.overline){font-family:var(--display);font-weight:500;font-variant:normal;letter-spacing:0;font-size:var(--type-head);line-height:1.05;color:var(--ink);margin:0 0 .3em}
+
+/* Contents page (unnumbered front matter): list generated by book.js; dot leader as in the folio overlay */
+.toc{list-style:none;margin:0;padding:0}
+.toc li{margin:0}
+.toc button{display:flex;width:100%;gap:.5em;align-items:baseline;font:inherit;color:inherit;background:none;border:0;padding:.12em 0;cursor:pointer;text-align:left}
+.toc button:hover,.toc button:focus-visible{color:var(--ochre)}
+.toc .lead{flex:1;border-bottom:1px dotted var(--rule);transform:translateY(-.3em)}
+
+/* back page: tailpiece alone, centred on the page (Sue 2026-11-12) */
+#back .leaf-body{justify-content:center;align-items:center;max-width:none;width:100%}
+#back .tailpiece{margin:0 auto}
+#back .colophon{font-size:calc(var(--type-small) * 1.5);line-height:1.35;color:var(--ink-soft);text-align:center;margin:1.2em auto 0;max-width:32em;text-wrap:balance} /* 50% bigger, on two lines (Sue 2026-11-23) */
+#acknowledgements .leaf-body > p:first-of-type{margin-top:1.5lh} /* a line and a half more air under the heading (Sue 2026-11-18) */
+#acknowledgements .leaf-body p{text-align:justify;hyphens:auto;-webkit-hyphens:auto} /* straight right edge so the block reads centred (Sue 2026-11-18) */
+.colophon a,#acknowledgements a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.18em;text-decoration-color:var(--ink-soft)}
+
+/* When a graft takes: time-lapse frames stay at drawn size (Sue 2026-11-11: upscaling loses paper grain) */
+#conditions .plate img{max-width:500px}
+/* ...so on desktop the text column and its gap to the picture copy Scion's own (same formulas as .page-beside: Scion's picture
+   width --sw, its text column --col1/--tw, gap = space-l + half the column's spare), and the text+picture pair is centred, the
+   spare paper split between the two outer margins (Sue 2026-11-18: "go ahead and build the change"). */
+@media (min-width:860px){
+  #conditions .paper{grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);column-gap:0;
+    --sw:min(calc(var(--room) - 1.7em),calc(100cqw - var(--measure-side) - var(--space-l) - 8px));
+    --col1:calc(100cqw - var(--space-l) - var(--sw) - 8px)}
+  #conditions .paper > :is(.page-head,.lede){grid-column:2;justify-self:start;width:min(var(--col1),var(--measure-side))}
+  #conditions .paper > .plate{grid-column:3;margin-left:calc(var(--space-l) + (var(--col1) - min(var(--col1),var(--measure-side))) / 2)}
+}
+
+/* ===== PHONE AND TABLET (<860px wide, 2026-11-12; brief-v2.md "Phone and tablet") =====
+   Desktop rules above are all inside min-width:860px, so nothing here can reach a wide window.
+   Pages scroll; the nav band stays on screen; type uses the --phone-* sizes; plates run the full measure. */
+@media (max-width:859px){
+  /* type scale: the same three sizes, fixed for reading instead of scaled to the 1184 frame */
+  :where(.paper) > :where(:not(.cover-text)){--type-head:var(--phone-head);--type-body:var(--phone-body);--type-small:var(--phone-small)}
+  /* frame: thin dark table, one side margin, paper at least a screen tall so the nav sits at the bottom */
+  .page{padding:var(--phone-table) var(--phone-table) var(--phone-table) calc(var(--phone-table) + var(--spine))}
+  .paper{display:flex;flex-direction:column;min-height:100%;padding:calc(var(--frame-inset) + 1.1em) var(--phone-side) 0}
+  .page-head{margin-bottom:var(--space-s)}
+  h2{margin-bottom:.25em}
+  .lede,.plate-text{max-width:var(--measure-leaf);margin:0 0 1em}
+  /* nav: a band pinned to the bottom of the screen while the page scrolls; prev | folio | next, each at least 44px */
+  .turns{position:sticky;bottom:0;z-index:5;margin-top:auto;padding:0 0 calc(var(--frame-inset) + env(safe-area-inset-bottom));
+    background:var(--paper);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:.4em}
+  .turns > *{grid-row:1}
+  .turn{min-height:var(--phone-tap);padding:.3em 0}
+  .turn-prev{grid-column:1;justify-self:start;text-align:left}
+  .turn-next{grid-column:3;justify-self:end;text-align:right}
+  .folio{grid-column:2;position:static;transform:none;min-height:var(--phone-tap);min-width:var(--phone-tap)}
+  .toc button{min-height:var(--phone-tap);align-items:center}
+  #contents li{min-height:var(--phone-tap);align-items:center}
+  /* text leaf: one measure, top of the page (it scrolls), heading centred as on desktop */
+  .leaf-body{padding:.6em 0 1.4em;justify-content:flex-start}
+  .leaf-text .leaf-body{justify-content:flex-start;padding:.4em 0 1.4em}
+  /* plates: heading, plate and caption, then the text. Full measure, capped at 70% of the screen height
+     so a sideways phone still shows the whole plate; caption under the image's left edge (figure rule). */
+  .page-head{order:-2}
+  .page-beside .paper > .plate{order:-1}
+  .plate,.plate-hero,.plate-wide{margin:0 0 1em;max-width:none}
+  .plate img,.plate-pair .plate img{width:auto;max-width:100%;max-height:70svh}
+  .plate-pair{gap:1em 1.2em;margin-bottom:.4em}
+  .key > div{display:block;margin:0 0 .7em}
+  .plate-text{text-align:left}
+  #conditions .plate img{max-width:min(100%,500px)} /* drawn size still the cap (Sue 2026-11-11), but never wider than a phone */
+}
+
+/* cover, upright phone or tablet: the landscape drawing can't hold the title in its sky at this shape, so the title is set
+   on the paper above it and the drawing fills the rest, cropped to the grafted tree (it sits at about 40% across).
+   Sideways phones keep the desktop cover (title in the sky); its sizes already follow the paper. */
+@media (max-width:859px) and (orientation:portrait){
+  .page-cover .paper{container-type:normal;height:100%;min-height:0;display:flex;flex-direction:column;padding:0}
+  .page-cover .cover-text{position:static;width:auto;padding:calc(var(--phone-side) * 1.1) var(--phone-side) 1.1em;text-align:center}
+  .page-cover .cover-text h1.title{font-size:calc(var(--phone-head) * 1.4);letter-spacing:.05em;line-height:1;margin:0 0 .25em}
+  .page-cover .cover-text .subtitle{font-size:calc(var(--phone-body) * 1.2);margin:0 auto .8em}
+  .page-cover .cover-text .imprint{position:static;font-size:var(--phone-small);letter-spacing:.08em}
+  .page-cover .cover-text .overline:empty,.page-cover .cover-text .imprint:empty{display:none}
+  .page-cover .cover-bg{position:static;flex:1 1 0;min-height:0;height:auto;object-position:40% 60%;order:1}
+  .page-cover .turns{order:2;margin:0 var(--phone-side);bottom:var(--phone-side);font-size:var(--phone-small);background:none}
+  .page-cover .turns .turn-next{background:rgba(239,229,208,.85);padding:.2em 1em}
+}
+
+/* Place is everything, phone and tablet: the seven strips stack as rows (drawing, label, one line); tapping a row opens it
+   in place (drawing large, then the paragraph and Continue). Same book.js open(), same classes as the folding strips. */
+@media (max-width:859px){
+  #roles .locus{flex:none}
+  #roles .st-head{display:block;margin-bottom:1em}
+  #roles .strips{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+  #roles .strip + .strip{border-top:1px solid color-mix(in srgb,var(--rule) 45%,transparent)}
+  #roles .strip>button.sp{display:grid;grid-template-columns:64px minmax(0,1fr);column-gap:1em;align-items:center;width:100%;min-height:var(--phone-tap);padding:.7em 0}
+  #roles .strip .fig{grid-row:1 / 3;height:72px;display:flex;align-items:center;justify-content:center}
+  #roles .strip .fig img{max-width:100%;max-height:100%}
+  #roles .strip :is(.lab,.one){grid-column:2}
+  #roles .strip .one{color:var(--ink-soft);margin-top:.15em}
+  #roles .strip:not(.cur) .txt,#roles .strip.cur>button.sp :is(.lab,.one){display:none}
+  #roles .strip.cur>button.sp{grid-template-columns:minmax(0,1fr);cursor:default;padding-bottom:.4em}
+  #roles .strip.cur .fig{height:min(36svh,240px)}
+  #roles .strip .txt{padding:0 0 1.1em}
+  #roles .strip .txt .next{min-height:var(--phone-tap)}
+}
+
+/* Provocations, phone and tablet: book.js leaves the rings off below 860px (the longest line would need ~7px type to fit a ring);
+   the seven lines are set as a centred list at body size, one blank line apart */
+@media (max-width:859px){
+  #roles-gathering .stage{flex:none;margin-top:.6em}
+  #roles-gathering .stage .provocations li{margin:0 auto var(--para-gap);max-width:24em}
+}
+
+/* Phones: page-turn labels wrapped onto two lines; show arrows only (aria-labels still read "Previous/Next page") */
+@media (max-width:600px){
+  .turn{font-size:0;min-width:var(--phone-tap,44px)}
+  .turn > span[aria-hidden]{font-size:22px;line-height:1}
+  .turn-end{display:none}
+}
+
+/* ===== PRINT / PDF (2026-12-02): every page stacked, one 1184x822 frame per sheet, --fu = 1px. Used by tools/make_pdf.py. =====
+   Fixed values stand in for the viewport-based ones (what a ~900px-tall wide window gives), so the frame is exactly 1184x822. */
+@page{size:1184px 822px;margin:0}
+@media print{
+  :root{--gutter:0px;--spine:0px;--page-top:0px;--page-bottom:0px;--frame-gap:20px;--room:688px}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{height:auto;overflow:visible;background:var(--paper);background-image:none}
+  .book{display:block;height:auto;width:1184px;transform:none!important;transition:none;will-change:auto}
+  .page{display:block;width:1184px;height:822px;padding:0;overflow:hidden;break-after:page;break-inside:avoid;page-break-after:always}
+  .paper{width:1184px;max-width:1184px;height:822px;margin:0;box-shadow:none}
+  .turn{visibility:hidden} /* Back / Next buttons are screen chrome; the rule and folio stay */
+  #contents{display:none!important}
+  #roles *{transition:none!important} /* strip pages are cloned per open strip (tools/make_pdf.py): no folding animation */
+  .plate img,.plate-pair .plate:nth-child(n) img,#scion .plate-hero img{transform:none!important} /* a rotated image is drawn in misaligned strips by PDF viewers (stepped edge); the nth-child and id rules out-rank a plain .plate img */
+  .paper{isolation:isolate} /* own stacking context: the flattened shadow images (z-index -1) sit above the paper colour and under the grain */
+  .xfade{animation:none;--t:0} /* time-lapse: first frame */
+  /* grain: the #grain filter output pre-rendered once (tools/make_grain.py); the live filter is rasterised at 300 ppi per page, ~13 MB each */
+  .paper::before{filter:none;background:url(img/print-grain.png) 0 0/100% 100% no-repeat}
+}
