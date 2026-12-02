@@ -13,7 +13,7 @@
     pages[i].scrollTop = 0;
     pages[i].dispatchEvent(new Event('shown'));
     if (push) history.replaceState(null, '', '#' + pages[i].id);
-    document.title = (i === 0 ? 'Scion and Rootstock' : pages[i].dataset.title + ' · Scion and Rootstock');
+    document.title = (i === 0 ? 'Rootstock and Scion' : pages[i].dataset.title + ' · Rootstock and Scion');
   }
 
   // time-lapse: start from frame 1 every time its page is turned to (Sue 2026-11-18: "always begin on 1")
